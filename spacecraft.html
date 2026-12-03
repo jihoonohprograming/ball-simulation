@@ -291,12 +291,13 @@ let spin=current.time*P.W,earthPoint=(lon,lat,r=P.R)=>{let la=lat*Math.PI/180,lo
 if(earthView){ctx.fillStyle='#050b16';ctx.fillRect(0,0,w,h);for(let i=0;i<150;i++){ctx.fillStyle=i%9?'#596c85':'#cfdeef';ctx.fillRect((Math.sin(i*137.2)*.5+.5)*w,(Math.cos(i*41.7)*.5+.5)*h,i%9?1:2,1)}let center=project(target),rad=focal*P.R/Math.sqrt(camDist*camDist-P.R*P.R);if(center&&P.planet.rho>0){let glow=ctx.createRadialGradient(center[0],center[1],rad*.95,center[0],center[1],rad*1.13);glow.addColorStop(0,'#6dc6ff88');glow.addColorStop(.5,'#3f98ee33');glow.addColorStop(1,'#3f98ee00');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(center[0],center[1],rad*1.13,0,7);ctx.fill()}}
 let planetCam=P.add(camera,current.p);if(earthView)for(let lat=-90;lat<90;lat+=4)for(let lon=-180;lon<180;lon+=4){let mid=earthPoint(lon+2,lat+2),normal=P.norm(P.add(mid,current.p));if(P.dot(normal,P.add(planetCam,P.mul(normal,-P.R)))<0)continue;let col=earthColor(lon+2,lat+2),sun=Math.max(.15,P.dot(normal,P.norm([-.3,.7,.6])));col=col.map(v=>v*(.25+.75*sun));face([earthPoint(lon,lat),earthPoint(lon+4,lat),earthPoint(lon+4,lat+4),earthPoint(lon,lat+4)],col)}
 if(!earthView){
+if(window.ForgeHangar)ForgeHangar.atmosphere(ctx,w,h,focal,forward,up,camera,current,project);
 // Intersect every camera ray with the complete Earth sphere: the terrain has no patch edge.
 let rw=Math.max(160,Math.min(480,Math.round(w/2.5))),rh=Math.round(rw*h/w);if(terrainCanvas.width!==rw||terrainCanvas.height!==rh){terrainCanvas.width=rw;terrainCanvas.height=rh}let image=terrainCtx.createImageData(rw,rh),pixels=image.data,oc=P.add(camera,current.p),cTerm=P.dot(oc,oc)-P.R*P.R,geo=P.norm(current.p),lat=Math.asin(geo[2])*180/Math.PI,lon=(Math.atan2(geo[0],geo[1])-spin)*180/Math.PI;lon=((lon+540)%360)-180;let surface=earthColor(lon,lat);
 for(let iy=0;iy<rh;iy++)for(let ix=0;ix<rw;ix++){let sx=((ix+.5)*w/rw-w/2)/focal,sy=(h*.49-(iy+.5)*h/rh)/focal,dx=forward[0]+right[0]*sx+up[0]*sy,dy=forward[1]+right[1]*sx+up[1]*sy,dz=forward[2]+right[2]*sx+up[2]*sy,aa=dx*dx+dy*dy+dz*dz,bb=oc[0]*dx+oc[1]*dy+oc[2]*dz,disc=bb*bb-aa*cTerm;if(disc<0)continue;let hit=(-bb-Math.sqrt(disc))/aa;if(hit<0)continue;let fog=P.planet.rho>0?1-Math.exp(-hit*Math.sqrt(aa)/45000):0,idx=(iy*rw+ix)*4;for(let k=0;k<3;k++)pixels[idx+k]=surface[k]*(1-fog)+[118,157,175][k]*fog;pixels[idx+3]=255}
 terrainCtx.putImageData(image,0,0);ctx.imageSmoothingEnabled=true;ctx.drawImage(terrainCanvas,0,0,w,h);
-// A small circular launch platform sits on the continuous spherical terrain.
-if(mode==='build'||alt<150){let radial=P.norm(current.p),east=P.norm(P.cross([0,0,1],radial));if(P.len(east)<.01)east=[1,0,0];let north=P.cross(radial,east),points=[];for(let i=0;i<32;i++){let a=i/32*Math.PI*2;points.push(P.add(P.add(P.mul(radial,P.R+.08),P.add(P.mul(east,Math.cos(a)*7),P.mul(north,Math.sin(a)*7))),P.mul(current.p,-1)))}face(points,[105,120,119])}}
+if(window.ForgeHangar)ForgeHangar.launchRange(face,current);
+}
 let L=P.length(current),bottom=-L/2;
 if(!(window.VAB3D&&window.VAB3D.drawFlight(face,line,current,local,t))){if(current.capsule){cylinder(-2,-.5,1.9,1.8,[70,85,90]);cylinder(-.5,1.8,1.8,.6,[225,234,231]);cylinder(1.8,2,.6,.3,[87,128,143]);}else{for(let i=0;i<current.stages.length;i++){let y=bottom+i*8;cylinder(y,y+7.7,1.4,1.4,[213,225,226]);cylinder(y+1,y+1.5,1.43,1.43,i===0?[184,244,108]:[68,109,129]);cylinder(y-.6,y,.8,.5,[66,77,91]);for(let a=0;a<(current.stages[i].fins||0);a++){let an=a*Math.PI*2/current.stages[i].fins,fs=current.stages[i].finSize||1,point=(r,yy)=>local([Math.cos(an)*r,yy,Math.sin(an)*r]);face([point(1.4,y+.2),point(1.4+1.6*fs,y-.7),point(1.4,y+3*fs)],[107,147,154])}}for(let i=0;i<current.stages.length;i++){let st=current.stages[i],yy=bottom+i*8;for(let k=0;k<(st.boosters||0);k++){let an=k*Math.PI*2/st.boosters,offset=[Math.cos(an)*2.45,0,Math.sin(an)*2.45];cylinder(yy,yy+6,.8,.8,[213,222,227],16,offset);cylinder(yy+6,yy+7.3,.8,0,[237,243,237],16,offset);cylinder(yy-.6,yy,.5,.3,[64,80,91],16,offset);cylinder(yy+.8,yy+1.25,.82,.82,[234,147,69],16,offset);if(i===0&&current.active&&!current.dead&&st.boosterFuel>0&&current.throttle>0)cylinder(yy-4-current.throttle*2,yy-.6,0,.45,[251,184,79],16,offset)}}let top=bottom+current.stages.length*8;cylinder(top,top+2.5,1.45,1.45,[219,231,228]);cylinder(top+2.5,top+5,1.45,0,[231,239,236]);for(let i=0;i<3;i++){let a=i*.25-.25;face([local([-.5,top+1,.0+1.46]),local([.5,top+1,1.46]),local([.5,top+1.7,1.46]),local([-.5,top+1.7,1.46])],[29,95,122])}if(current.active&&!current.dead&&(f.thrust>0||current.navigationForce>0)){let flame=3+current.throttle*7+Math.sin(t*.07);cylinder(bottom-.6-flame,bottom-.6,0,.65,[215,248,121]);cylinder(bottom-.6-flame*.5,bottom-.6,0,.4,[250,255,226])}}}
 if(current.chute>0){let a=current.chute,r=12*a,anchor=current.capsule?.5:P.length(current)/2,base=anchor+12*a+3,top=base+6*a,n=24;for(let i=0;i<n;i++){let an=i/n*Math.PI*2,bn=(i+1)/n*Math.PI*2;for(let j=0;j<6;j++){let aa=j/6*Math.PI/2,bb=(j+1)/6*Math.PI/2,pt=(p,v)=>[r*Math.cos(p)*Math.cos(v),base+6*a*Math.sin(p),r*Math.cos(p)*Math.sin(v)];face([pt(aa,an),pt(aa,bn),pt(bb,bn),pt(bb,an)],i%4<2?[233,241,211]:[231,121,67])}if(i%3===0)line([Math.cos(an)*r,base,Math.sin(an)*r],[Math.cos(an)*1.5,anchor,Math.sin(an)*1.5],'#e8ecd9',1)}}
@@ -699,7 +700,76 @@ window.ForgeHangar=(()=>{
       for(const k of [-.7,.7])line(pt(k,.03,.4),pt(k,.22,.4),'#27353b',4);
     }
   }
-  return {geometry,thumbnail,room};
+  function atmosphere(g,w,h,focal,forward,screenUp,camera,craft,project){
+    const planet=P.planet;
+    if(!planet.rho)return;
+    const eye=P.add(camera,craft.p),alt=Math.max(0,P.len(eye)-P.R);
+    const haze=Math.min(1,Math.sqrt(planet.rho))*Math.exp(-alt/Math.max(1,2.2*planet.scale));
+    if(haze<.005)return;
+    const radial=P.norm(eye),sun=P.norm([-.3,.7,.6]),day=Math.max(0,Math.min(1,(P.dot(radial,sun)+.13)*2.2));
+    const dip=Math.sqrt(Math.max(0,1-(P.R/(P.R+alt))**2));
+    const hy=h*.49+focal*(P.dot(forward,radial)+dip)/Math.max(.09,P.dot(screenUp,radial));
+    const sky=g.createLinearGradient(0,hy-h*.83,0,hy+h*.04);
+    function color(night,light){return 'rgb('+night.map((v,i)=>Math.round(v+(light[i]-v)*day)).join(',')+')';}
+    sky.addColorStop(0,color([12,23,41],[57,92,124]));sky.addColorStop(.65,color([26,41,59],[127,162,174]));sky.addColorStop(1,color([49,54,69],[224,201,168]));
+    g.save();g.globalAlpha=haze*(.67+day*.33);g.fillStyle=sky;g.fillRect(0,0,w,h);
+    const spot=project(P.add(camera,P.mul(sun,500000)));
+    if(spot&&spot[1]<hy){const r=Math.max(5,focal*.012),bloom=g.createRadialGradient(spot[0],spot[1],r*.6,spot[0],spot[1],r*7);bloom.addColorStop(0,'#ffebc4');bloom.addColorStop(.18,'#ffe1aab0');bloom.addColorStop(1,'#ffdf9b00');g.fillStyle=bloom;g.fillRect(spot[0]-7*r,spot[1]-7*r,14*r,14*r);}
+    g.restore();
+  }
+  // Scenery is tied to the launch coordinates, including the body's spin.
+  // Never draw a pad beneath a vehicle merely because it is near the ground.
+  function launchRange(face,craft){
+    const site=craft.launchScenery;if(!Array.isArray(site)||site.length!==3||!site.every(Number.isFinite)||P.planet.id!=='earth')return;
+    const a=(craft.time||0)*P.W,cs=Math.cos(a),sn=Math.sin(a);
+    const radial=[site[0]*cs+site[1]*sn,site[1]*cs-site[0]*sn,site[2]],base=P.add(P.mul(radial,P.R),P.mul(craft.p,-1));
+    const separation=P.len(base);if(separation>14500)return;
+    let east=P.norm(P.cross([0,0,1],radial));if(P.len(east)<.1)east=[1,0,0];const north=P.cross(radial,east);
+    const point=(x,y,z)=>P.add(base,P.add(P.mul(radial,y),P.add(P.mul(east,x),P.mul(north,z))));
+    const quad=(vs,col)=>face(vs.map(v=>point(...v)),col);
+    // The distant ridgeline is outside the launch facility. Fade its relief
+    // before the camera reaches it instead of displaying flat vertical panels.
+    const relief=Math.max(0,1-separation/2700);
+    if(relief>0){
+      function ridge(theta,layer){
+        const distance=layer?6700:10400, angle=theta*3;
+        const hill=(layer?135:245)+115*Math.sin(angle+.8*layer)+74*Math.cos(theta*7)+46*Math.sin(theta*13+1.7);
+        return [distance*Math.cos(theta),Math.max(5,hill)*relief-distance*distance/(2*P.R),distance*Math.sin(theta)];
+      }
+      for(let layer=0;layer<2;layer++)for(let i=0;i<84;i++){
+        const l=ridge(i*tau/84,layer),r=ridge((i+1)*tau/84,layer),tint=Math.round(6*Math.sin(i*.41));
+        quad([[l[0],-140,l[2]],[r[0],-140,r[2]],r,l],layer?[137+tint,158+tint,153+tint]:[159+tint,175+tint,173+tint]);
+      }
+    }
+    if(separation>2600)return;
+    function box(x,z,y,dx,dz,height,side,top){
+      const l=x-dx/2,r=x+dx/2,b=z-dz/2,f=z+dz/2,t=y+height;
+      quad([[l,t,b],[l,t,f],[r,t,f],[r,t,b]],top);
+      for(const [a,c] of [[[l,b],[r,b]],[[r,b],[r,f]],[[r,f],[l,f]],[[l,f],[l,b]]])quad([[a[0],y,a[1]],[c[0],y,c[1]],[c[0],t,c[1]],[a[0],t,a[1]]],side);
+    }
+    // Deck markings use disjoint annular sectors so no giant polygon can
+    // overpaint a smaller marking during painter's depth sorting.
+    const deck=(r,a,h)=>[r*Math.cos(a),h,r*Math.sin(a)];
+    for(let i=0;i<48;i++){
+      const a=i*tau/48,b=(i+1)*tau/48;
+      quad([deck(13.2,a,-.25),deck(13.2,b,-.25),deck(13.2,b,0),deck(13.2,a,0)],[87,101,108]);
+      quad([deck(13.2,a,0),deck(13.2,b,0),deck(12.45,b,0),deck(12.45,a,0)],i%4<2?[222,171,101]:[112,126,130]);
+      quad([deck(12.45,a,0),deck(12.45,b,0),deck(8,b,0),deck(8,a,0)],[115,130,133]);
+      quad([deck(8,a,0),deck(8,b,0),deck(7.85,b,0),deck(7.85,a,0)],[182,193,186]);
+      quad([[0,0,0],deck(7.85,a,0),deck(7.85,b,0)],[103,116,123]);
+    }
+    for(const [x,z] of [[-16,-19],[-24,-22],[56,-67],[52,-69]])box(x,z,0,1,1,4.4,[120,134,140],[201,198,174]);
+    for(const x of [-1.5,1.5])for(const z of [-1.5,1.5])box(-19+x,-10+z,0,.48,.48,14,[121,142,147],[180,193,187]);
+    for(const y of [1.1,4.7,8.2,11.8,14])box(-19,-10,y,3.8,3.8,.35,[145,111,86],[220,166,103]);
+    box(-20,-11.5,14.4,5.8,2.4,1,[122,145,153],[203,209,194]);
+    for(const [x,z] of [[42,-77],[65,-86],[-55,87]]){box(x,z,-.1,16,9,4.5,[130,145,150],[200,199,181]);box(x-3,z,4.4,3,3,.9,[101,129,140],[174,186,181]);}
+    for(let i=0;i<12;i++){
+      const z=-16-i*5;quad([[-3.5,.025,z],[-3.5,.025,z-5],[3.5,.025,z-5],[3.5,.025,z]],[104,119,126]);
+      quad([[-.09,.04,z-1],[-.09,.04,z-3],[.09,.04,z-3],[.09,.04,z-1]],[207,178,124]);
+    }
+  }
+  return {geometry,thumbnail,room,atmosphere,launchRange};
+
 })();
 </script><script>'use strict';
 (()=>{
@@ -844,9 +914,9 @@ function visibleParts(craft){let active=new Set(craft.stages.map(t=>t.vabStage))
 function length(craft){let p=visibleParts(craft);if(!p.length)return 5;return Math.max(...p.map(x=>x.pos[1]+catalog[x.type].h*x.scale/2))-Math.min(...p.map(x=>x.pos[1]-catalog[x.type].h*x.scale/2))}
 function contact(craft){let m=massProperties(craft.vabParts,craft),radial=P.norm(craft.p),down=P.rotate([-craft.q[0],-craft.q[1],-craft.q[2],craft.q[3]],radial),extent=0;for(let p of m.physical){let pos=P.add(p.pos,P.mul(m.com,-1)),d=catalog[p.type],axis=rotation(p.rot,[0,1,0]),axial=Math.abs(P.dot(axis,down)),edge=d.h*p.scale/2*axial+d.r*p.scale*Math.sqrt(Math.max(0,1-axial*axial));extent=Math.max(extent,-P.dot(pos,down)+edge)}return Math.max(1,extent)}
 const oldCreate=P.create;P.create=function(stages,mass){let craft=oldCreate(stages,mass);if(stages[0]?.vabParts){craft.vabParts=copy(stages[0].vabParts);validate(craft.vabParts)}return craft};
-const oldStart=start;start=function(){oldStart();if(s?.vabParts){let target=P.norm(s.p);s.p=P.mul(target,P.R+contact(s));s.v=[P.W*s.p[1],-P.W*s.p[0],0]}};$('launch').onclick=()=>launch();$('reset').onclick=()=>start();
+const oldStart=start;start=function(){oldStart();if(s&&P.planet.id==='earth')s.launchScenery=P.norm(s.p);if(s?.vabParts){let target=P.norm(s.p);s.p=P.mul(target,P.R+contact(s));s.v=[P.W*s.p[1],-P.W*s.p[0],0]}};$('launch').onclick=()=>launch();$('reset').onclick=()=>start();
 const originalBuild=$('buildTab').onclick;$('buildTab').onclick=()=>{originalBuild();editing=true;rootEl.hidden=false;document.body.classList.remove('ksp-flight');refreshUI()};
-function drawFlight(face,line,current,local,t){if(!current.vabParts||current.capsule)return false;let m=massProperties(current.vabParts,current);for(let p of m.physical)mesh(p,(v,col)=>face(v.map(local),col),(a,b,col,width)=>line(local(a),local(b),col,width),m.com);if(current.active&&!current.dead&&current.throttle>0){for(let p of m.physical){let d=catalog[p.type];if(!d.engine||p.stage!==current.stages[0]?.vabStage)continue;let nozzle=transformPart(p,[0,-d.h/2,0],m.com),direction=rotation(p.rot,[0,-1,0]);line(local(nozzle),local(P.add(nozzle,P.mul(direction,3+current.throttle*6))),'#f7ce79',5)}}return true}
+function drawFlight(face,line,current,local,t){if(!current.vabParts||current.capsule)return false;let m=massProperties(current.vabParts,current);for(let p of m.physical)mesh(p,(v,col)=>face(v.map(local),col),(a,b,col,width)=>line(local(a),local(b),col,width),m.com);if(current.active&&!current.dead&&current.stages[0]?.fuel>0&&current.throttle>0){for(let p of m.physical){let d=catalog[p.type];if(!d.engine||p.stage!==current.stages[0]?.vabStage)continue;let nozzle=transformPart(p,[0,-d.h/2,0],m.com),direction=rotation(p.rot,[0,-1,0]);line(local(nozzle),local(P.add(nozzle,P.mul(direction,3+current.throttle*6))),'#f7ce79',5)}}return true}
 try{parts=JSON.parse(localStorage.getItem(KEY));validate(parts);serial=Math.max(...parts.map(p=>Number(p.id.slice(1))||0))}catch{parts=defaultParts()}selected=parts[0].id;
 window.VAB3D={catalog,rotation,validate,compile,massProperties,contact,length,drawFlight,save:saveDesign,add,remove,duplicate,select,moveSelected,rotateBranch,get parts(){return parts},get selected(){return selected},setParts(list){validate(list);parts=copy(list);serial=Math.max(...parts.map(p=>Number(p.id.slice(1))||0));selected=parts[0].id;changed()},open(){mode='build';paused=true;editing=true;rootEl.hidden=false;document.body.classList.remove('ksp-flight');refreshUI()}};
 try{compile();editor()}catch(e){notice=e.message}refreshUI();$('spaceCenter').addEventListener('close',()=>refreshUI());
